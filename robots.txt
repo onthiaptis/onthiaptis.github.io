@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://onthiaptis.github.io/sitemap.xml
