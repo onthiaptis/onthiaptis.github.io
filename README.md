@@ -6,7 +6,7 @@ Hệ thống ôn thi **Aptis ESOL General B2 (lộ trình 20 ngày)** kết hợ
 - **Luyện thi Aptis ESOL B2 trong 20 ngày**:
   - Bài kiểm tra đầu vào đủ 5 phần (162 phút) theo cấu trúc Aptis ESOL General.
   - Lộ trình 20 ngày cá nhân hóa tự điều chỉnh theo kỹ năng yếu và thời lượng học mỗi ngày.
-  - 2 đề thi thử trọn bộ (Mock Test A & Mock Test B) có âm thanh, thu âm Speaking và chấm điểm/tự soát chi tiết.
+  - 2 đề thi thử trọn bộ (Mock Test A & Mock Test B) có âm thanh, thu âm Speaking và **bộ chấm Writing & Speaking tích hợp ngay trên trình duyệt** (miễn phí, không giới hạn lượt, không cần AI ngoài), kèm quy tắc quy đổi điểm & xét sát mốc theo Aptis.
 - **Kiểm tra trình độ thích ứng A0–C2 & Khóa học 56 bài**:
   - Bài kiểm tra thích ứng (CAT) đánh giá riêng từng kỹ năng (Grammar, Vocabulary, Reading, Listening, Writing, Speaking).
   - 56 bài học chia theo 7 chặng A0–C2, bài kiểm tra cuối mỗi cấp và công cụ tính thời gian đạt mục tiêu.

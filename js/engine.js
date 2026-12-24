@@ -2,9 +2,9 @@
 globalThis.E = (() => {
   const SK = ['G','V','R','L','W','S'];
   const NAME = { G:'Grammar', V:'Vocabulary', R:'Reading', L:'Listening', W:'Writing', S:'Speaking' };
-  // Mốc 0–50 của R, L, W, S: British Council, Aptis Scoring System v2.1 (Aptis General). G và V: mốc nội bộ, vì Aptis không cấp CEFR cho phần Core.
-  const CUT = { G:[8,16,26,38], V:[8,16,26,38], R:[8,16,26,38], L:[8,16,24,34], S:[4,16,26,41], W:[6,18,26,40] };
-  const LV = ['A0','A1','A2','B1','B2'];
+  // Mốc 0–50 của R, L, W, S (vào A1, A2, B1, B2, C): British Council, Aptis Scoring System v2.1 (Aptis General). G và V: mốc nội bộ, vì Aptis không cấp CEFR cho phần Core.
+  const CUT = { G:[8,16,26,38], V:[8,16,26,38], R:[8,16,26,38,46], L:[8,16,24,34,42], S:[4,16,26,41,48], W:[6,18,26,40,48] };
+  const LV = ['A0','A1','A2','B1','B2','C'];
   const MAX = { W:[3,5,5,6], S:[5,5,5,6] };
   const PASS = .6;
   const levelOf = (s, x) => LV[CUT[s].filter(c => x >= c).length];
@@ -41,9 +41,10 @@ globalThis.E = (() => {
     let l = 1;
     if (a2 >= PASS || (a2 >= .5 && b1 >= PASS)) { l = 2; if (b1 >= PASS || (b1 >= .5 && b2 >= PASS)) { l = 3; if (b2 >= PASS) l = 4; } }
     const next = l < 4 ? [a2, b1, b2][l - 1] / PASS : (b2 - PASS) / (1 - PASS);
-    const lo = CUT[s][l - 1], hi = l < 4 ? CUT[s][l] : 50;
+    const lo = CUT[s][l - 1], hi = l < 4 ? CUT[s][l] : 50, top = l === 4 && CUT[s][4];
     const f = Math.max(0, Math.min(l < 4 ? .95 : 1, next));
-    const score = Math.round((l === 1 && a2 === 0 ? CUT[s][0] / 2 : lo + f * (hi - lo)) * 10) / 10;
+    // vào C khi đúng từ 90% câu B2 (f = 0,75), như Aptis General: đề chỉ tới B2, điểm gần tuyệt đối thì xếp C
+    const score = Math.round((l === 1 && a2 === 0 ? CUT[s][0] / 2 : top ? (f < .75 ? lo + f / .75 * (top - .5 - lo) : top + (f - .75) / .25 * (50 - top)) : lo + f * (hi - lo)) * 10) / 10;
     const near = [a2, b1, b2].slice(Math.max(0, l - 2), l).some(x => Math.abs(x - PASS) <= .1);
     return { score, level:levelOf(s, score), bands:b, near, strong:l === 4 && b2 >= .9 };
   }
@@ -58,16 +59,30 @@ globalThis.E = (() => {
     const out = {}; for (const s in sk) { out[s] = fromBands(s, sk[s]); out[s].c = Object.values(sk[s]).reduce((a, x) => a + x[0], 0); out[s].n = Object.values(sk[s]).reduce((a, x) => a + x[1], 0); }
     return { skills:out, tags, wrong, right };
   }
-  // Writing/Speaking: tổng điểm các phần quy về 0–50
+  // ---------- Writing và Speaking: từ điểm bốn phần tới thang 0–50 ----------
+  // Mỗi điểm của mỗi phần ứng với một khoảng trình độ trong thang chấm công khai (ví dụ phần 4 đạt 3 là B2.1). TH là các ranh giới đó, trên thước 0 = A0 … 4 = B2, 5 = C1.
+  // Trình độ được ước lượng sao cho khớp nhất với cả bốn phần, nên phần khó tự nhiên có trọng lượng lớn hơn khi phân biệt B1, B2, C. Công thức đổi điểm của Aptis không được công bố, đây là cách tính của ứng dụng.
+  const A2T = [.5, 1, 1.5, 2, 2.5], B1T = [1.5, 2, 2.5, 3, 3.5], B2T = [2.5, 3, 3.5, 4, 4.5, 5.5], TH = { W:[[.5, 1, 1.5], A2T, B1T, B2T], S:[A2T, B1T, B1T, B2T] }, NOISE = .6;
+  // điểm mong đợi của một phần ở trình độ x: tăng đều giữa các ranh giới, đứng lại ở hai đầu
+  const expect = (b, x) => { const n = b.length; if (x <= b[0]) return Math.max(0, .5 - (b[0] - x)); if (x >= b[n - 1]) return Math.min(n, n - .5 + (x - b[n - 1])); let i = 0; while (x > b[i + 1]) i++; return i + .5 + (x - b[i]) / (b[i + 1] - b[i]); };
+  const toScore = (s, x) => { const c = CUT[s], X = [0, .5, 1.5, 2.5, 3.5, 4.5, 6], Y = [0, ...c, 50]; let i = 0; while (i < 5 && x > X[i + 1]) i++; return Math.max(0, Math.min(50, Y[i] + (Y[i + 1] - Y[i]) * (x - X[i]) / (X[i + 1] - X[i]))); };
   function scoreProductive(s, parts) {
-    const m = MAX[s], raw = parts.reduce((a, x, i) => a + Math.max(0, Math.min(m[i], +x || 0)), 0);
-    let score = Math.round(raw / m.reduce((a, x) => a + x) * 500) / 10;
-    // Theo thang chính thức, Phần 4 từ band 3 và Phần 3 từ band 4 là bằng chứng của B2; ngược lại, Phần 4 dưới band 3 thì chưa thể xếp B2
-    if (parts[3] >= 3 && parts[2] >= 4) score = Math.max(score, CUT[s][3]); else if (!(parts[3] >= 3)) score = Math.min(score, CUT[s][3] - 1);
-    return { score, level:levelOf(s, score), parts, near:CUT[s].some(c => Math.abs(c - score) <= 2) };
+    const b = parts.map((x, i) => Math.max(0, Math.min(MAX[s][i], +x || 0))); let sw = 0, sx = 0, sxx = 0;
+    for (let x = 0; x <= 6.001; x += .02) { let e = 0; for (let i = 0; i < 4; i++) e += (b[i] - expect(TH[s][i], x)) ** 2; const w = Math.exp(-e / 2 / NOISE / NOISE); sw += w; sx += w * x; sxx += w * x * x; }
+    const th = b.every(x => x === 0) ? 0 : sw > 0 ? sx / sw : 0, sd = sw > 0 ? Math.sqrt(Math.max(0, sxx / sw - (sx / sw) ** 2)) : .5, score = Math.round(toScore(s, th) * 10) / 10;
+    return { score, level:levelOf(s, score), parts, th:Math.round(th * 100) / 100, sd:Math.round(sd * 100) / 100, near:[.5, 1.5, 2.5, 3.5, 4.5].some(c => Math.abs(c - th) <= .25) };
+  }
+  const SEM = 2;
+  // Quy tắc sát mốc của Aptis: kỹ năng nằm sát ngay dưới mốc thì điểm Grammar và Vocabulary quyết định có được lên bậc trên không.
+  // Aptis dùng sai số chuẩn của từng phần thi; ở đây lấy SEM = 2 điểm và coi Core "mạnh" khi trung bình G và V đạt mốc của bậc trên.
+  function place(p) {
+    const core = p.G && p.V ? (p.G.score + p.V.score) / 2 : null, C = [...CUT.G, 46];
+    for (const s of ['R', 'L', 'W', 'S']) if (p[s]) { const i = lvN(levelOf(s, p[s].score)), up = CUT[s][i]; delete p[s].core; p[s].level = LV[i]; if (core !== null && i > 0 && up !== undefined && up - p[s].score <= SEM && core >= C[i]) { p[s].level = LV[i + 1]; p[s].core = Math.round(core); } }
+    for (const s of ['G', 'V']) if (p[s]) p[s].level = levelOf(s, p[s].score); return p;
   }
   // CEFR tổng: trung bình làm tròn của 4 kỹ năng (cách Aptis công bố). Core không tính vào.
-  function overall(p) { const k = ['R','L','W','S']; if (k.some(s => !p[s])) return null; return LV[Math.round(k.reduce((a, s) => a + lvN(levelOf(s, p[s].score)), 0) / 4)]; }
+  const lvOf = (s, x) => x.level && LV.includes(x.level) ? x.level : levelOf(s, x.score);
+  function overall(p) { const k = ['R','L','W','S']; if (k.some(s => !p[s])) return null; return LV[Math.round(k.reduce((a, s) => a + lvN(lvOf(s, p[s])), 0) / 4)]; }
 
   const gap = (s, x) => Math.max(0, CUT[s][3] - x);
   function weights(prof) {
@@ -170,5 +185,5 @@ globalThis.E = (() => {
   const BAND = { W2:[3,8,13,19,24,28], W3:[3,19,23,28,34,42], W4:[15,28,34,41,45,48,50], S1:[3,6,12,18,23,28], S2:[3,17,21,28,35,43], S3:[3,17,21,28,35,43], S4:[15,28,35,42,45,48,50] };
   function learnBand(prof, s, part, band) { const t = BAND[s + part]; if (!t || !prof[s]) return; const v = t[Math.max(0, Math.min(t.length - 1, Math.round(band)))]; if (band >= t.length - 1 && v < prof[s].score) return; blend(prof, s, v, .15); }
   const wc = t => (String(t || '').trim().match(/[^\s]+/g) || []).length;
-  return { SK, NAME, CUT, LV, MAX, PASS, levelOf, lvN, hash, shuffle, items, isRight, fromBands, scoreObjective, scoreProductive, overall, gap, weights, buildPlan, share, dayLevel, learn, blend, srs, BAND, learnBand, readiness, wc, tagRate, PHASE };
+  return { SK, NAME, CUT, LV, MAX, PASS, TH, SEM, expect, toScore, place, lvOf, levelOf, lvN, hash, shuffle, items, isRight, fromBands, scoreObjective, scoreProductive, overall, gap, weights, buildPlan, share, dayLevel, learn, blend, srs, BAND, learnBand, readiness, wc, tagRate, PHASE };
 })();
